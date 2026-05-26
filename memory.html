@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Memory Game</title>
+    <style>
+        :root {
+            var(--bg-gradient: linear-gradient(135deg, #0f1123 0%, #1d1b3a 40%, #311d3f 100%);
+            --panel-bg: rgba(255, 255, 255, 0.06);
+            --panel-border: rgba(255, 255, 255, 0.12);
+            --accent-glow: #e0aaff;
+            --accent-soft-blue: #70d6ff;
+            --accent-soft-pink: #ff70a6;
+            --accent-alert: #ff4d6d;
+            --text-main: #f8f9fa;
+            --text-dim: #b0b3c6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(135deg, #0f1123 0%, #1d1b3a 40%, #311d3f 100%);
+            color: var(--text-main);
+        }
+
+        #bgCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #branding {
+            position: absolute;
+            bottom: 25px;
+            left: 25px;
+            font-size: 13px;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            font-weight: 500;
+            z-index: 100;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+
+        .hidden {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            display: none !important;
+        }
+
+        .screen-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--panel-border);
+            border-radius: 24px;
+            padding: 40px 35px;
+            width: 100%;
+            max-width: 430px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.15);
+            text-align: center;
+        }
+
+        /* Top Bar in Game */
+        .game-header {
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+        .logout-btn {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: var(--text-dim);
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+        }
+
+        h1 {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #ffffff 0%, var(--accent-glow) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: var(--accent-soft-blue);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 600;
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px 16px;
+            background: rgba(15, 17, 35, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 13px;
+            letter-spacing: 2px;
+            outline: none;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-glow);
+            box-shadow: 0 0 15px rgba(224, 170, 255, 0.25);
+        }
+
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #8a5a8f 0%, #513b56 100%);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 11px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            background: rgba(0, 0, 0, 0.15);
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+
+        .stats-bar span strong { color: var(--accent-soft-pink); }
+
+        #timerContainer {
+            margin-bottom: 20px;
+            padding: 12px;
+            background: rgba(255, 77, 109, 0.12);
+            border: 1px solid rgba(255, 77, 109, 0.25);
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--accent-alert);
+            text-transform: uppercase;
+            display: none;
+        }
+
+        .matrix-grid {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 10px;
+            justify-content: center;
+        }
+
+        .matrix-card {
+            aspect-ratio: 1;
+            perspective: 1000px;
+            cursor: pointer;
+            width: 100%;
+            max-width: 80px;
+            min-width: 60px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.2);
+        }
+
+        .matrix-card.flipped .card-inner { transform: rotateY(180deg); }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 10px;
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #25213b 0%, #161326 100%);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .card-front::after {
+            content: '';
+            width: 22%;
+            height: 22%;
+            background: rgba(224, 170, 255, 0.15);
+            border-radius: 50%;
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, #6a4c93 0%, #4a2840 100%);
+            border: 1px solid rgba(255,255,255,0.1);
+            transform: rotateY(180deg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.3);
+        }
+
+        .matrix-card.matched .card-back {
+            background: linear-gradient(135deg, #ff70a6 0%, #ff4d6d 100%);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes cardPulseAnimation {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .pulse { animation: cardPulseAnimation 0.3s ease-in-out; }
+    </style>
+</head>
+<body>
+
+    <canvas id="bgCanvas"></canvas>
+    
+    <div id="branding">ansh sharma...🕊️:</div>
+
+    <div class="screen-container">
+        
+        <div id="authScreen" class="glass-panel">
+            <h1>System Entry</h1>
+            <div class="subtitle" style="margin-bottom: 35px;">Secure Registration Protocol</div>
+            <div class="input-group">
+                <input type="text" id="usernameInput" placeholder="ENTER YOUR NAME" autocomplete="off" spellcheck="false">
+            </div>
+            <button class="btn" id="authBtn">Initialize Profile</button>
+        </div>
+
+        <div id="gameScreen" class="glass-panel hidden">
+            <div class="game-header">
+                <h1>Memory Game</h1>
+                <div class="subtitle" id="levelIndicator">Level 1</div>
+                <button id="logoutBtn" class="logout-btn">Save & Exit</button>
+            </div>
+            
+            <div id="timerContainer">Time Remaining: <span id="timerDisplay">60</span>s</div>
+
+            <div class="stats-bar">
+                <span>Score: <strong id="scoreDisplay">0</strong></span>
+                <span>Matches: <strong id="matchDisplay">0/0</strong></span>
+            </div>
+
+            <div class="matrix-grid" id="cardGrid"></div>
+        </div>
+
+    </div>
+
+    <script>
+        const UI = {
+            canvas: document.getElementById('bgCanvas'),
+            ctx: document.getElementById('bgCanvas').getContext('2d'),
+            branding: document.getElementById('branding'),
+            authScreen: document.getElementById('authScreen'),
+            gameScreen: document.getElementById('gameScreen'),
+            usernameInput: document.getElementById('usernameInput'),
+            authBtn: document.getElementById('authBtn'),
+            logoutBtn: document.getElementById('logoutBtn'),
+            levelIndicator: document.getElementById('levelIndicator'),
+            timerContainer: document.getElementById('timerContainer'),
+            timerDisplay: document.getElementById('timerDisplay'),
+            scoreDisplay: document.getElementById('scoreDisplay'),
+            matchDisplay: document.getElementById('matchDisplay'),
+            cardGrid: document.getElementById('cardGrid')
+        };
+
+        const GameState = {
+            userAccount: null,
+            currentLevel: 1,
+            score: 0,
+            matchesFound: 0,
+            targetPairs: 0,
+            selectedCards: [],
+            lockInteraction: false,
+            timerInterval: null,
+            timeRemaining: 60,
+            pool: ['🏔️', '🌙', '🌋', '🌅', '🌌', '✨', '🪐', '🌸']
+        };
+
+        // Render soft romantic galaxy micro-star array
+        let stars = [];
+        function resizeCanvas() {
+            UI.canvas.width = window.innerWidth;
+            UI.canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Star {
+            constructor() {
+                this.x = Math.random() * UI.canvas.width;
+                this.y = Math.random() * UI.canvas.height;
+                this.radius = Math.random() * 1.5 + 0.3;
+                this.speedY = (Math.random() * 0.05) + 0.02;
+                this.alpha = Math.random() * 0.6 + 0.1;
+                this.fadeSpeed = (Math.random() * 0.005) + 0.002;
+                this.growing = Math.random() > 0.5;
+            }
+            update() {
+                this.y -= this.speedY;
+                if (this.y < 0) this.y = UI.canvas.height;
+
+                if (this.growing) {
+                    this.alpha += this.fadeSpeed;
+                    if (this.alpha >= 0.7) this.growing = false;
+                } else {
+                    this.alpha -= this.fadeSpeed;
+                    if (this.alpha <= 0.1) this.growing = true;
+                }
+            }
+            draw() {
+                UI.ctx.save();
+                UI.ctx.globalAlpha = this.alpha;
+                UI.ctx.beginPath();
+                UI.ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                UI.ctx.fillStyle = '#e0aaff';
+                UI.ctx.fill();
+                UI.ctx.restore();
+            }
+        }
+
+        for (let i = 0; i < 55; i++) stars.push(new Star());
+
+        function runBackgroundLoop() {
+            UI.ctx.clearRect(0, 0, UI.canvas.width, UI.canvas.height);
+            stars.forEach(s => { s.update(); s.draw(); });
+            requestAnimationFrame(runBackgroundLoop);
+        }
+        runBackgroundLoop();
+
+        // Save & Load Database Systems
+        function saveProgress() {
+            if (!GameState.userAccount) return;
+            const saveData = {
+                level: GameState.currentLevel,
+                score: GameState.score
+            };
+            localStorage.setItem('saveData_' + GameState.userAccount, JSON.stringify(saveData));
+        }
+
+        function loadProgress(username) {
+            const savedString = localStorage.getItem('saveData_' + username);
+            if (savedString) {
+                const data = JSON.parse(savedString);
+                GameState.currentLevel = data.level || 1;
+                GameState.score = data.score || 0;
+            } else {
+                GameState.currentLevel = 1;
+                GameState.score = 0;
+            }
+            UI.scoreDisplay.innerText = GameState.score;
+        }
+
+        function verifyStoredUser() {
+            const localUser = localStorage.getItem('vanguard_secure_uid');
+            if (localUser) {
+                initializeSession(localUser);
+            }
+        }
+
+        UI.authBtn.addEventListener('click', () => {
+            const rawName = UI.usernameInput.value.trim().toLowerCase();
+            if (rawName.length >= 2) {
+                localStorage.setItem('vanguard_secure_uid', rawName);
+                initializeSession(rawName);
+            } else {
+                UI.usernameInput.style.borderColor = 'var(--accent-alert)';
+                setTimeout(() => UI.usernameInput.style.borderColor = 'rgba(255,255,255,0.15)', 1000);
+            }
+        });
+
+        UI.logoutBtn.addEventListener('click', () => {
+            saveProgress(); // Ensure latest data is saved
+            localStorage.removeItem('vanguard_secure_uid'); // Remove active session
+            location.reload(); // Refresh the page to show login screen
+        });
+
+        function initializeSession(name) {
+            GameState.userAccount = name;
+            loadProgress(name); // Restore user's specific data
+            
+            UI.authScreen.classList.add('hidden');
+            UI.branding.classList.add('hidden'); 
+            
+            setTimeout(() => {
+                UI.gameScreen.classList.remove('hidden');
+                setupLevelConfiguration();
+            }, 400);
+        }
+
+        function setupLevelConfiguration() {
+            clearInterval(GameState.timerInterval);
+            UI.timerContainer.style.display = 'none';
+            UI.levelIndicator.innerText = `Level ${GameState.currentLevel}`;
+
+            let columns = 4;
+            let totalCards = 16;
+            let useTimer = false;
+
+            // Early game strict progression
+            if (GameState.currentLevel === 1) { columns = 2; totalCards = 4; } 
+            else if (GameState.currentLevel === 2) { columns = 3; totalCards = 6; } 
+            else if (GameState.currentLevel === 3) { columns = 2; totalCards = 8; } 
+            else if (GameState.currentLevel === 4) { columns = 4; totalCards = 12; }
+            else if (GameState.currentLevel === 5) { columns = 4; totalCards = 16; useTimer = true; }
+            else if (GameState.currentLevel > 5 && GameState.currentLevel < 10) { columns = 4; totalCards = 16; }
+            else if (GameState.currentLevel === 10) { columns = 4; totalCards = 16; useTimer = true; }
+            
+            // Level 11+ Infinite Randomizer Mechanics
+            else if (GameState.currentLevel > 10) {
+                // Randomly select between 12-card and 16-card grid patterns
+                const layouts = [
+                    { c: 4, t: 12 }, // 4x3
+                    { c: 3, t: 12 }, // 3x4
+                    { c: 4, t: 16 }  // 4x4
+                ];
+                const randLayout = layouts[Math.floor(Math.random() * layouts.length)];
+                columns = randLayout.c;
+                totalCards = randLayout.t;
+
+                // 25% chance of a surprise timer round
+                if (Math.random() < 0.25) {
+                    useTimer = true;
+                }
+            }
+
+            GameState.targetPairs = totalCards / 2;
+            GameState.matchesFound = 0;
+            UI.matchDisplay.innerText = `0 / ${GameState.targetPairs}`;
+
+            if (useTimer) {
+                activateCountdownProtocol();
+            }
+
+            UI.cardGrid.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
+            assembleMatrixDeck(totalCards);
+        }
+
+        function activateCountdownProtocol() {
+            GameState.timeRemaining = 60;
+            UI.timerDisplay.innerText = GameState.timeRemaining;
+            UI.timerContainer.style.display = 'block';
+
+            GameState.timerInterval = setInterval(() => {
+                GameState.timeRemaining--;
+                UI.timerDisplay.innerText = GameState.timeRemaining;
+
+                if (GameState.timeRemaining <= 0) {
+                    clearInterval(GameState.timerInterval);
+                    handleFailureProtocol();
+                }
+            }, 1000);
+        }
+
+        function assembleMatrixDeck(totalCards) {
+            UI.cardGrid.innerHTML = '';
+            GameState.selectedCards = [];
+            GameState.lockInteraction = false;
+
+            const neededPairs = totalCards / 2;
+            const activeSymbols = GameState.pool.slice(0, neededPairs);
+            let deck = [...activeSymbols, ...activeSymbols];
+
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+
+            deck.forEach((symbol) => {
+                const card = document.createElement('div');
+                card.classList.add('matrix-card');
+                card.dataset.symbol = symbol;
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front"></div>
+                        <div class="card-back">${symbol}</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => cardSelectionSequence(card));
+                UI.cardGrid.appendChild(card);
+            });
+        }
+
+        function cardSelectionSequence(card) {
+            if (GameState.lockInteraction || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+            card.classList.add('flipped');
+            GameState.selectedCards.push(card);
+
+            if (GameState.selectedCards.length === 2) {
+                GameState.lockInteraction = true;
+                evaluateMatchLogic();
+            }
+        }
+
+        function evaluateMatchLogic() {
+            const [c1, c2] = GameState.selectedCards;
+
+            if (c1.dataset.symbol === c2.dataset.symbol) {
+                setTimeout(() => {
+                    c1.classList.add('matched', 'pulse');
+                    c2.classList.add('matched', 'pulse');
+                    GameState.matchesFound++;
+                    GameState.score += 200 * (GameState.currentLevel > 10 ? 10 : GameState.currentLevel); // Cap multiplier
+                    UI.scoreDisplay.innerText = GameState.score;
+                    UI.matchDisplay.innerText = `${GameState.matchesFound} / ${GameState.targetPairs}`;
+
+                    GameState.selectedCards = [];
+                    GameState.lockInteraction = false;
+                    saveProgress(); // Save instantly on score increase
+
+                    if (GameState.matchesFound === GameState.targetPairs) {
+                        handleLevelCompletion();
+                    }
+                }, 350);
+            } else {
+                setTimeout(() => {
+                    c1.classList.remove('flipped');
+                    c2.classList.remove('flipped');
+                    if (GameState.score > 20) GameState.score -= 20;
+                    UI.scoreDisplay.innerText = GameState.score;
+                    GameState.selectedCards = [];
+                    GameState.lockInteraction = false;
+                    saveProgress(); // Save instantly on score decrease
+                }, 800);
+            }
+        }
+
+        function handleLevelCompletion() {
+            clearInterval(GameState.timerInterval);
+            setTimeout(() => {
+                alert(`Level ${GameState.currentLevel} cleared! Preparing next sequence...`);
+                GameState.currentLevel++;
+                saveProgress(); // Save before next level loads
+                setupLevelConfiguration();
+            }, 400);
+        }
+
+        function handleFailureProtocol() {
+            GameState.lockInteraction = true;
+            alert(`Timer run out! Level ${GameState.currentLevel} reset.`);
+            if (GameState.score > 500) GameState.score -= 300;
+            UI.scoreDisplay.innerText = GameState.score;
+            saveProgress();
+            setupLevelConfiguration();
+        }
+
+        verifyStoredUser();
+    </script>
+</body>
+</html>
